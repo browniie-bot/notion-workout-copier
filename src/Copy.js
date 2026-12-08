@@ -52,7 +52,8 @@ class Copy {
 
   async buildContents(rows, newDb) {
     // handle select-style columns
-    const selectOptions = this.getSelectOptions(newDb);
+    const newSchema = await this.notion.getDbSchema(newDb.id);
+    const selectOptions = this.getSelectOptions(newSchema);
 
     let rowIndex = 1;
     // build the rows
@@ -78,11 +79,11 @@ class Copy {
     return pages.sort((a, b) => b.properties[column].number - a.properties[column].number);
   }
 
-  getSelectOptions(newDb) {
+  getSelectOptions(newSchema) {
     const options = {};
     if (this.config.selectColumns) {
       this.config.selectColumns.forEach((column) => {
-        options[column] = newDb.properties[column].select.options;
+        options[column] = newSchema.properties[column].select.options;
       });
     }
 

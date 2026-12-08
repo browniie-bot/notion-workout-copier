@@ -31,11 +31,12 @@ class Notion {
     let base = null;
 
     // sort based on creation date
-    childBlocks.results.sort(
+    const blocks = childBlocks.results.filter((item) => 'created_time' in item);
+    blocks.sort(
       (a, b) => new Date(b.created_time) - new Date(a.created_time),
     );
 
-    childBlocks.results.forEach((item) => {
+    blocks.forEach((item) => {
       if (base) {
         return;
       }
@@ -49,13 +50,22 @@ class Notion {
     return base;
   }
 
+  async getDataSourceId(dbId) {
+    const db = await this.client.databases.retrieve({ database_id: dbId });
+    if (!('data_sources' in db) || db.data_sources.length === 0) {
+      throw new Error(`No data source found for database ${dbId}`);
+    }
+    return db.data_sources[0].id;
+  }
+
   async getDbContents(dbId, sortBy) {
     const contentPages = [];
+    const dataSourceId = await this.getDataSourceId(dbId);
     let cursor;
 
     while (true) {
       const query = {
-        database_id: dbId,
+        data_source_id: dataSourceId,
         start_cursor: cursor,
       };
 
@@ -69,7 +79,7 @@ class Notion {
         ];
       }
 
-      const { results, next_cursor } = await this.client.databases.query(query);
+      const { results, next_cursor } = await this.client.dataSources.query(query);
       contentPages.push(...results);
       if (!next_cursor) {
         break;
@@ -80,8 +90,9 @@ class Notion {
   }
 
   async getDbSchema(dbId) {
-    return this.client.databases.retrieve({
-      database_id: dbId,
+    const dataSourceId = await this.getDataSourceId(dbId);
+    return this.client.dataSources.retrieve({
+      data_source_id: dataSourceId,
     });
   }
 
@@ -101,7 +112,9 @@ class Notion {
             },
           },
         ],
-        properties: dbProperties,
+        initial_data_source: {
+          properties: dbProperties,
+        },
       });
     } catch (e) {
       return e;
